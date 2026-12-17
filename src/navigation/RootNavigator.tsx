@@ -1,0 +1,116 @@
+import React from 'react';
+import { Text, View, StyleSheet } from 'react-native';
+import { NavigationContainer, DarkTheme } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { useAuth } from '../auth/AuthContext';
+import { LoadingBlock } from '../components/ui';
+import { WelcomeScreen } from '../screens/WelcomeScreen';
+import { LoginScreen } from '../screens/LoginScreen';
+import { RegisterScreen } from '../screens/RegisterScreen';
+import { HomeScreen } from '../screens/HomeScreen';
+import { ActivityScreen } from '../screens/ActivityScreen';
+import { AskScreen } from '../screens/AskScreen';
+import { AddScreen } from '../screens/AddScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
+import { colors, type } from '../theme';
+import type { AuthStackParamList, MainTabParamList } from './types';
+
+const AuthStack = createNativeStackNavigator<AuthStackParamList>();
+const Tab = createBottomTabNavigator<MainTabParamList>();
+
+const navTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: colors.bg,
+    card: colors.bgElevated,
+    text: colors.text,
+    border: colors.border,
+    primary: colors.mint,
+    notification: colors.coral,
+  },
+};
+
+function TabIcon({ label, focused }: { label: string; focused: boolean }) {
+  const glyph =
+    label === 'Home'
+      ? '⌂'
+      : label === 'Activity'
+        ? '☰'
+        : label === 'Ask'
+          ? '?'
+          : label === 'Add'
+            ? '+'
+            : '◉';
+  return (
+    <View style={styles.iconWrap}>
+      <Text style={[styles.icon, focused && styles.iconFocused]}>{glyph}</Text>
+    </View>
+  );
+}
+
+function MainTabs() {
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarStyle: styles.tabBar,
+        tabBarActiveTintColor: colors.mint,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarIcon: ({ focused }) => <TabIcon label={route.name} focused={focused} />,
+      })}
+    >
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Activity" component={ActivityScreen} />
+      <Tab.Screen name="Ask" component={AskScreen} />
+      <Tab.Screen name="Add" component={AddScreen} />
+      <Tab.Screen name="Profile" component={ProfileScreen} />
+    </Tab.Navigator>
+  );
+}
+
+function AuthFlow() {
+  return (
+    <AuthStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <AuthStack.Screen name="Welcome" component={WelcomeScreen} />
+      <AuthStack.Screen name="Login" component={LoginScreen} />
+      <AuthStack.Screen name="Register" component={RegisterScreen} />
+    </AuthStack.Navigator>
+  );
+}
+
+export function RootNavigator() {
+  const { user, bootstrapping } = useAuth();
+
+  if (bootstrapping) {
+    return (
+      <View style={styles.boot}>
+        <LoadingBlock />
+      </View>
+    );
+  }
+
+  return (
+    <NavigationContainer theme={navTheme}>
+      {user ? <MainTabs /> : <AuthFlow />}
+    </NavigationContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  boot: { flex: 1, backgroundColor: colors.bg },
+  tabBar: {
+    backgroundColor: colors.bgElevated,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+    height: 84,
+    paddingTop: 8,
+    paddingBottom: 20,
+  },
+  tabLabel: { ...type.micro, fontSize: 11, letterSpacing: 0.4, textTransform: 'none' },
+  iconWrap: { alignItems: 'center', justifyContent: 'center', minWidth: 28, minHeight: 28 },
+  icon: { fontSize: 18, color: colors.textMuted },
+  iconFocused: { color: colors.mint },
+});

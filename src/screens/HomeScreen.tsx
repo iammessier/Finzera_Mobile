@@ -1,0 +1,169 @@
+import React, { useCallback, useState } from 'react';
+import { View, StyleSheet, RefreshControl, ScrollView, Pressable } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  Hero,
+  Title2,
+  Body,
+  Caption,
+  Micro,
+  Card,
+  EmptyState,
+  LoadingBlock,
+} from '../components/ui';
+import { useAuth } from '../auth/AuthContext';
+import { getSummary, listAccounts, listTransactions, type Transaction } from '../api/finance';
+import { money, monthRange, shortDate } from '../utils/format';
+import { colors, space, radius, hit } from '../theme';
+
+export function HomeScreen() {
+  const { user } = useAuth();
+  const navigation = useNavigation<any>();
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [income, setIncome] = useState('0');
+  const [expense, setExpense] = useState('0');
+  const [net, setNet] = useState('0');
+  const [balance, setBalance] = useState('0');
+  const [recent, setRecent] = useState<Transaction[]>([]);
+
+  const load = useCallback(async () => {
+    try {
+      const { start, end } = monthRange();
+      const [sumRes, accRes, txRes] = await Promise.all([
+        getSummary(start, end),
+        listAccounts(),
+        listTransactions({ limit: 5 }),
+      ]);
+      const s = sumRes.summary;
+      setIncome(String(s.totalIncome ?? '0'));
+      setExpense(String(s.totalExpense ?? s.totalExpenses ?? '0'));
+      setNet(String(s.netAmount ?? '0'));
+      const bal = (accRes.accounts || []).reduce(
+        (acc, a) => acc + parseFloat(String(a.balance || '0')),
+        0
+      );
+      setBalance(String(bal));
+      setRecent(txRes.transactions || []);
+    } catch {
+      // soft fail — empty state
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
+
+  const first = user?.firstName || 'there';
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <LoadingBlock />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
+            tintColor={colors.mint}
+          />
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        <Caption style={styles.brand}>FINZERA</Caption>
+        <Body style={styles.hello}>Hey {first}</Body>
+        <Micro>This month</Micro>
+        <Hero style={styles.net}>{money(net)}</Hero>
+        <Body style={styles.netLabel}>net so far</Body>
+
+        <View style={styles.row}>
+          <Card style={styles.stat}>
+            <Micro>In</Micro>
+            <Title2 style={{ color: colors.mint, marginTop: space.sm }}>{money(income)}</Title2>
+          </Card>
+          <Card style={styles.stat}>
+            <Micro>Out</Micro>
+            <Title2 style={{ color: colors.coral, marginTop: space.sm }}>{money(expense)}</Title2>
+          </Card>
+        </View>
+
+        <Card style={{ marginTop: space.lg }}>
+          <Micro>Accounts</Micro>
+          <Title2 style={{ marginTop: space.sm }}>{money(balance)}</Title2>
+          <Caption style={{ marginTop: space.xs }}>Combined balance</Caption>
+        </Card>
+
+        <View style={styles.sectionHead}>
+          <Title2>Recent</Title2>
+          <Pressable onPress={() => navigation.navigate('Activity')} hitSlop={12} style={{ minHeight: hit / 2, justifyContent: 'center' }}>
+            <Caption style={{ color: colors.mint }}>See all</Caption>
+          </Pressable>
+        </View>
+
+        {recent.length === 0 ? (
+          <EmptyState title="No moves yet" subtitle="Add a spend or paycheck to light this up." />
+        ) : (
+          recent.map((t) => (
+            <View key={t.id} style={styles.txRow}>
+              <View style={{ flex: 1 }}>
+                <Body style={{ fontWeight: '600' }}>{t.description || t.merchant || 'Transaction'}</Body>
+                <Caption>{shortDate(t.date)}</Caption>
+              </View>
+              <Body
+                style={{
+                  color: t.type === 'income' ? colors.mint : colors.text,
+                  fontWeight: '600',
+                }}
+              >
+                {t.type === 'income' ? '+' : '−'}
+                {money(t.amount, t.currency)}
+              </Body>
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  content: { paddingHorizontal: space.xl, paddingBottom: space.xxxl },
+  brand: { color: colors.mint, letterSpacing: 2, marginTop: space.md },
+  hello: { color: colors.textSecondary, marginTop: space.sm, marginBottom: space.xl },
+  net: { marginTop: space.sm },
+  netLabel: { color: colors.textMuted, marginBottom: space.xl },
+  row: { flexDirection: 'row', gap: space.md },
+  stat: { flex: 1 },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: space.xxl,
+    marginBottom: space.md,
+  },
+  txRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    minHeight: hit,
+  },
+});
