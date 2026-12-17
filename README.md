@@ -10,6 +10,7 @@ Expo React Native soft-launch MVP for [Finzera](https://github.com/iammessier/Fi
 - Month summary on Home
 - NL2SQL Ask (Gemini free tier on the API)
 - Dark Gen-Z mint/coral UI, Apple HIG-sized type and ≥48 hit targets
+- CSV import (Profile → Import CSV); optional category column matches seeded names
 
 ## Prerequisites
 
@@ -48,7 +49,8 @@ EXPO_PUBLIC_API_URL=http://192.168.1.10:3000/api/v1 npx expo start
 2. Home shows empty month net → Add a spend
 3. Activity filters Spend / Income
 4. Ask: “How much did I spend this month?”
-5. Profile shows workspace + accounts; sign out
+5. Profile → Import CSV (sample or file) → Activity
+6. Profile shows workspace + accounts; sign out
 
 ## Scripts
 

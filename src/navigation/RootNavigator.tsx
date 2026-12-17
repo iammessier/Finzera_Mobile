@@ -14,6 +14,7 @@ import { AskScreen } from '../screens/AskScreen';
 import { AddScreen } from '../screens/AddScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { EditTransactionScreen } from '../screens/EditTransactionScreen';
+import { ImportCsvScreen } from '../screens/ImportCsvScreen';
 import { colors, type } from '../theme';
 import type { AuthStackParamList, MainTabParamList, RootStackParamList } from './types';
 
@@ -90,6 +91,11 @@ function AppStack() {
       <RootStack.Screen
         name="EditTransaction"
         component={EditTransactionScreen}
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+      <RootStack.Screen
+        name="ImportCsv"
+        component={ImportCsvScreen}
         options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
       />
     </RootStack.Navigator>

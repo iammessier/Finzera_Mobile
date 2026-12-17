@@ -106,6 +106,28 @@ export async function deleteTransaction(id: string) {
 export async function getTransaction(id: string) {
   return api<{ transaction: Transaction }>(`/transactions/${id}`);
 }
+
+export type CsvImportResult = {
+  imported: number;
+  failed: number;
+  skipped: boolean;
+  contentHash: string;
+  errors: { row: number; message: string }[];
+  transactionIds: string[];
+};
+
+export async function importCsv(input: {
+  csv: string;
+  accountId?: string;
+  currency?: string;
+  skipIfUnchanged?: boolean;
+}) {
+  return api<CsvImportResult>('/transactions/import', {
+    method: 'POST',
+    body: JSON.stringify({ currency: 'USD', skipIfUnchanged: true, ...input }),
+  });
+}
+
 export async function getSummary(startDate: string, endDate: string) {
   return api<{
     summary: {

@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, StyleSheet, Alert, ScrollView } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Title,
@@ -16,8 +17,10 @@ import { listAccounts, listWorkspaces, type Account, type Workspace } from '../a
 import { money } from '../utils/format';
 import { API_BASE_URL } from '../config';
 import { colors, space } from '../theme';
+import type { RootStackParamList } from '../navigation/types';
 
 export function ProfileScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { user, signOut } = useAuth();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -105,7 +108,13 @@ export function ProfileScreen() {
           <Caption style={{ marginTop: space.sm }}>{API_BASE_URL}</Caption>
         </Card>
 
-        <View style={{ height: space.xxl }} />
+        <View style={{ height: space.xl }} />
+        <Button
+          label="Import CSV"
+          variant="secondary"
+          onPress={() => navigation.navigate('ImportCsv')}
+        />
+        <View style={{ height: space.md }} />
         <Button label="Sign out" variant="danger" onPress={onSignOut} />
       </ScrollView>
     </SafeAreaView>
