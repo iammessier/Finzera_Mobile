@@ -1,15 +1,18 @@
 import React, { useCallback, useState } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { View, StyleSheet, FlatList, RefreshControl, Pressable } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Title, Body, Caption, Chip, EmptyState, LoadingBlock } from '../components/ui';
 import { listTransactions, type Transaction } from '../api/finance';
 import { money, shortDate } from '../utils/format';
 import { colors, space, hit } from '../theme';
+import type { RootStackParamList } from '../navigation/types';
 
 type Filter = 'all' | 'expense' | 'income';
 
 export function ActivityScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [filter, setFilter] = useState<Filter>('all');
   const [items, setItems] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,6 +44,9 @@ export function ActivityScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
         <Title>Activity</Title>
+        <Caption style={{ marginTop: space.sm, color: colors.textSecondary }}>
+          Tap a row to edit or delete
+        </Caption>
         <View style={styles.chips}>
           {(['all', 'expense', 'income'] as Filter[]).map((f) => (
             <Chip
@@ -74,7 +80,10 @@ export function ActivityScreen() {
             <EmptyState title="Nothing here" subtitle="Your transactions will land in this feed." />
           }
           renderItem={({ item: t }) => (
-            <View style={styles.row}>
+            <Pressable
+              onPress={() => navigation.navigate('EditTransaction', { transactionId: t.id })}
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+            >
               <View style={{ flex: 1 }}>
                 <Body style={{ fontWeight: '600' }}>{t.description || t.merchant || 'Transaction'}</Body>
                 <Caption>
@@ -91,7 +100,7 @@ export function ActivityScreen() {
                 {t.type === 'income' ? '+' : '−'}
                 {money(t.amount, t.currency)}
               </Body>
-            </View>
+            </Pressable>
           )}
         />
       )}

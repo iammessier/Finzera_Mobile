@@ -35,3 +35,13 @@ export function normalizeAmount(raw: string): string | null {
   if (Number.isNaN(n) || n < 0) return null;
   return n.toFixed(2);
 }
+
+/** Normalize ISO or YYYY-MM-DD to YYYY-MM-DD for API forms */
+export function toYmd(isoOrYmd: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrYmd)) return isoOrYmd;
+  const d = new Date(isoOrYmd);
+  if (Number.isNaN(d.getTime())) return isoOrYmd.slice(0, 10);
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}

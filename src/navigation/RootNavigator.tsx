@@ -13,11 +13,13 @@ import { ActivityScreen } from '../screens/ActivityScreen';
 import { AskScreen } from '../screens/AskScreen';
 import { AddScreen } from '../screens/AddScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { EditTransactionScreen } from '../screens/EditTransactionScreen';
 import { colors, type } from '../theme';
-import type { AuthStackParamList, MainTabParamList } from './types';
+import type { AuthStackParamList, MainTabParamList, RootStackParamList } from './types';
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
+const RootStack = createNativeStackNavigator<RootStackParamList>();
 
 const navTheme = {
   ...DarkTheme,
@@ -81,6 +83,19 @@ function AuthFlow() {
   );
 }
 
+function AppStack() {
+  return (
+    <RootStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <RootStack.Screen name="MainTabs" component={MainTabs} />
+      <RootStack.Screen
+        name="EditTransaction"
+        component={EditTransactionScreen}
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+    </RootStack.Navigator>
+  );
+}
+
 export function RootNavigator() {
   const { user, bootstrapping } = useAuth();
 
@@ -94,7 +109,7 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer theme={navTheme}>
-      {user ? <MainTabs /> : <AuthFlow />}
+      {user ? <AppStack /> : <AuthFlow />}
     </NavigationContainer>
   );
 }

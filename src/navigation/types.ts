@@ -1,3 +1,5 @@
+import type { NavigatorScreenParams } from '@react-navigation/native';
+
 export type AuthStackParamList = {
   Welcome: undefined;
   Login: undefined;
@@ -10,4 +12,9 @@ export type MainTabParamList = {
   Ask: undefined;
   Add: undefined;
   Profile: undefined;
+};
+
+export type RootStackParamList = {
+  MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
+  EditTransaction: { transactionId: string };
 };

@@ -9,6 +9,7 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  useColorScheme,
   ViewStyle,
   TextStyle,
   TextInputProps,
@@ -117,14 +118,20 @@ export function Button({
 export function Input({
   label,
   error,
+  style,
   ...props
 }: TextInputProps & { label?: string; error?: string }) {
+  const scheme = useColorScheme();
+  const isDark = scheme !== 'light';
+  const textColor = isDark ? '#F4F7FA' : '#0B1220';
+  const placeholder = isDark ? '#6B7785' : '#7A8694';
+
   return (
     <View style={styles.inputWrap}>
       {label ? <Caption style={styles.inputLabel}>{label}</Caption> : null}
       <TextInput
-        placeholderTextColor={colors.textMuted}
-        style={[styles.input, error ? styles.inputError : null]}
+        placeholderTextColor={placeholder}
+        style={[styles.input, error ? styles.inputError : null, style, { color: textColor }]}
         {...props}
       />
       {error ? <Caption style={{ color: colors.danger }}>{error}</Caption> : null}

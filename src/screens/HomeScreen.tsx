@@ -16,10 +16,12 @@ import { useAuth } from '../auth/AuthContext';
 import { getSummary, listAccounts, listTransactions, type Transaction } from '../api/finance';
 import { money, monthRange, shortDate } from '../utils/format';
 import { colors, space, radius, hit } from '../theme';
+import type { RootStackParamList } from '../navigation/types';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 export function HomeScreen() {
   const { user } = useAuth();
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [income, setIncome] = useState('0');
@@ -111,7 +113,7 @@ export function HomeScreen() {
 
         <View style={styles.sectionHead}>
           <Title2>Recent</Title2>
-          <Pressable onPress={() => navigation.navigate('Activity')} hitSlop={12} style={{ minHeight: hit / 2, justifyContent: 'center' }}>
+          <Pressable onPress={() => navigation.navigate('MainTabs', { screen: 'Activity' })} hitSlop={12} style={{ minHeight: hit / 2, justifyContent: 'center' }}>
             <Caption style={{ color: colors.mint }}>See all</Caption>
           </Pressable>
         </View>
@@ -120,7 +122,11 @@ export function HomeScreen() {
           <EmptyState title="No moves yet" subtitle="Add a spend or paycheck to light this up." />
         ) : (
           recent.map((t) => (
-            <View key={t.id} style={styles.txRow}>
+            <Pressable
+              key={t.id}
+              style={({ pressed }) => [styles.txRow, pressed && { opacity: 0.7 }]}
+              onPress={() => navigation.navigate('EditTransaction', { transactionId: t.id })}
+            >
               <View style={{ flex: 1 }}>
                 <Body style={{ fontWeight: '600' }}>{t.description || t.merchant || 'Transaction'}</Body>
                 <Caption>{shortDate(t.date)}</Caption>
@@ -134,7 +140,7 @@ export function HomeScreen() {
                 {t.type === 'income' ? '+' : '−'}
                 {money(t.amount, t.currency)}
               </Body>
-            </View>
+            </Pressable>
           ))
         )}
       </ScrollView>

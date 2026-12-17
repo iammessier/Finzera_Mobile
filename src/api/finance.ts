@@ -77,6 +77,35 @@ export async function createTransaction(input: {
   });
 }
 
+
+export async function updateTransaction(
+  id: string,
+  input: {
+    amount?: string;
+    currency?: string;
+    type?: 'income' | 'expense';
+    description?: string;
+    date?: string;
+    merchant?: string | null;
+    accountId?: string | null;
+    categoryId?: string | null;
+  }
+) {
+  return api<{ transaction: Transaction }>(`/transactions/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteTransaction(id: string) {
+  return api<{ message?: string }>(`/transactions/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function getTransaction(id: string) {
+  return api<{ transaction: Transaction }>(`/transactions/${id}`);
+}
 export async function getSummary(startDate: string, endDate: string) {
   return api<{
     summary: {
