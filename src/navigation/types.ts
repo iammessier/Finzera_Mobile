@@ -4,6 +4,8 @@ export type AuthStackParamList = {
   Welcome: undefined;
   Login: undefined;
   Register: undefined;
+  ForgotPassword: undefined;
+  ResetPassword: { token?: string };
 };
 
 export type MainTabParamList = {
@@ -18,4 +20,13 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   EditTransaction: { transactionId: string };
   ImportCsv: undefined;
+  AskHistory: undefined;
+  Plan: undefined;
+  VerifyEmail: undefined;
+  Accounts: undefined;
+  AccountForm: { accountId?: string };
+  Categories: undefined;
+  CategoryForm: { categoryId?: string };
+  Workspaces: undefined;
+  WorkspaceDetail: { workspaceId: string };
 };

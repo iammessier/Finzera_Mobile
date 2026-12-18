@@ -1,46 +1,61 @@
 import React, { useCallback, useState } from 'react';
-import { View, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, StyleSheet, Alert, ScrollView, Pressable } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  Title,
-  Body,
-  Caption,
-  Card,
-  Button,
-  Micro,
-  LoadingBlock,
-} from '../components/ui';
+import { Title, Body, Caption, Card, Button, Chip, Micro, LoadingBlock } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
+import { useSettings, CURRENCIES } from '../settings/SettingsContext';
 import { listAccounts, listWorkspaces, type Account, type Workspace } from '../api/finance';
+import { getPlan, type PlanStatus } from '../api/billing';
 import { money } from '../utils/format';
 import { API_BASE_URL } from '../config';
-import { colors, space } from '../theme';
+import { colors, space, hit } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
+
+function LinkRow({ label, detail, onPress }: { label: string; detail?: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}>
+      <Body style={{ flex: 1 }}>{label}</Body>
+      {detail ? <Caption>{detail}</Caption> : null}
+      <Caption style={{ color: colors.textMuted, marginLeft: space.sm }}>›</Caption>
+    </Pressable>
+  );
+}
 
 export function ProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { user, signOut } = useAuth();
+  const { user, activeWorkspaceId, signOut, refreshUser } = useAuth();
+  const { currency, setCurrency } = useSettings();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [plan, setPlan] = useState<PlanStatus | null>(null);
   const [loading, setLoading] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
       (async () => {
         try {
-          const [w, a] = await Promise.all([listWorkspaces(), listAccounts()]);
+          const [w, a, p] = await Promise.all([
+            listWorkspaces(),
+            listAccounts(),
+            getPlan().catch(() => null),
+            refreshUser().catch(() => undefined),
+          ]);
           setWorkspaces(w.workspaces || []);
           setAccounts(a.accounts || []);
+          setPlan(p);
         } catch {
           // ignore
         } finally {
           setLoading(false);
         }
       })();
-    }, [])
+    }, [refreshUser])
   );
+
+  // The workspace in the session token, not just the first in the list.
+  const active = workspaces.find((w) => w.id === activeWorkspaceId) ?? null;
 
   const onSignOut = () => {
     Alert.alert('Sign out?', 'You can sign back in anytime.', [
@@ -63,6 +78,8 @@ export function ProfileScreen() {
     );
   }
 
+  const quota = plan?.limits.nl2sqlQueriesPerDay;
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
@@ -72,27 +89,33 @@ export function ProfileScreen() {
         </Body>
         <Caption>{user?.email}</Caption>
         {user?.isEmailVerified === false ? (
-          <Caption style={{ color: colors.amber, marginTop: space.sm }}>
-            Email not verified yet — check your inbox for soft-launch access.
-          </Caption>
+          <Pressable onPress={() => navigation.navigate('VerifyEmail')}>
+            <Caption style={{ color: colors.amber, marginTop: space.sm }}>
+              Email not verified yet. Tap to verify or get a new link.
+            </Caption>
+          </Pressable>
         ) : null}
 
         <Card style={{ marginTop: space.xl }}>
           <Micro>Workspace</Micro>
-          <Body style={{ marginTop: space.sm, fontWeight: '600' }}>
-            {workspaces[0]?.name || 'Personal'}
-          </Body>
-          {workspaces[0]?.plan ? (
-            <Caption style={{ marginTop: space.xs }}>Plan: {workspaces[0].plan}</Caption>
-          ) : (
-            <Caption style={{ marginTop: space.xs }}>Soft-launch free tier</Caption>
-          )}
+          <Body style={{ marginTop: space.sm, fontWeight: '600' }}>{active?.name || 'Personal'}</Body>
+          <Caption style={{ marginTop: space.xs, textTransform: 'capitalize' }}>
+            {plan ? `${plan.plan} plan` : active?.plan ? `${active.plan} plan` : 'Free plan'}
+            {quota !== undefined ? ` · ${quota == null ? 'unlimited' : quota} Ask questions a day` : ''}
+          </Caption>
+          <View style={{ height: space.sm }} />
+          <LinkRow
+            label="Workspaces & members"
+            detail={workspaces.length > 1 ? String(workspaces.length) : undefined}
+            onPress={() => navigation.navigate('Workspaces')}
+          />
+          <LinkRow label="Plan & upgrade" onPress={() => navigation.navigate('Plan')} />
         </Card>
 
         <Card style={{ marginTop: space.md }}>
           <Micro>Accounts</Micro>
           {accounts.length === 0 ? (
-            <Caption style={{ marginTop: space.sm }}>None yet — Add creates Cash automatically.</Caption>
+            <Caption style={{ marginTop: space.sm }}>None yet. Add one, or Add creates Cash for you.</Caption>
           ) : (
             accounts.map((a) => (
               <View key={a.id} style={styles.accRow}>
@@ -101,6 +124,18 @@ export function ProfileScreen() {
               </View>
             ))
           )}
+          <View style={{ height: space.sm }} />
+          <LinkRow label="Manage accounts" onPress={() => navigation.navigate('Accounts')} />
+          <LinkRow label="Manage categories" onPress={() => navigation.navigate('Categories')} />
+        </Card>
+
+        <Card style={{ marginTop: space.md }}>
+          <Micro>Currency for new entries</Micro>
+          <View style={styles.chips}>
+            {CURRENCIES.map((c) => (
+              <Chip key={c} label={c} active={currency === c} onPress={() => void setCurrency(c)} />
+            ))}
+          </View>
         </Card>
 
         <Card style={{ marginTop: space.md }}>
@@ -130,5 +165,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: space.md,
     alignItems: 'center',
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: hit,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
 });

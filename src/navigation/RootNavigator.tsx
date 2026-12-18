@@ -15,6 +15,17 @@ import { AddScreen } from '../screens/AddScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { EditTransactionScreen } from '../screens/EditTransactionScreen';
 import { ImportCsvScreen } from '../screens/ImportCsvScreen';
+import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen';
+import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
+import { VerifyEmailScreen } from '../screens/VerifyEmailScreen';
+import { AskHistoryScreen } from '../screens/AskHistoryScreen';
+import { PlanScreen } from '../screens/PlanScreen';
+import { AccountsScreen } from '../screens/AccountsScreen';
+import { AccountFormScreen } from '../screens/AccountFormScreen';
+import { CategoriesScreen } from '../screens/CategoriesScreen';
+import { CategoryFormScreen } from '../screens/CategoryFormScreen';
+import { WorkspacesScreen } from '../screens/WorkspacesScreen';
+import { WorkspaceDetailScreen } from '../screens/WorkspaceDetailScreen';
 import { colors, type } from '../theme';
 import type { AuthStackParamList, MainTabParamList, RootStackParamList } from './types';
 
@@ -80,9 +91,13 @@ function AuthFlow() {
       <AuthStack.Screen name="Welcome" component={WelcomeScreen} />
       <AuthStack.Screen name="Login" component={LoginScreen} />
       <AuthStack.Screen name="Register" component={RegisterScreen} />
+      <AuthStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+      <AuthStack.Screen name="ResetPassword" component={ResetPasswordScreen} />
     </AuthStack.Navigator>
   );
 }
+
+const modal = { presentation: 'modal', animation: 'slide_from_bottom' } as const;
 
 function AppStack() {
   return (
@@ -98,6 +113,15 @@ function AppStack() {
         component={ImportCsvScreen}
         options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
       />
+      <RootStack.Screen name="AskHistory" component={AskHistoryScreen} />
+      <RootStack.Screen name="Plan" component={PlanScreen} />
+      <RootStack.Screen name="VerifyEmail" component={VerifyEmailScreen} options={modal} />
+      <RootStack.Screen name="Accounts" component={AccountsScreen} />
+      <RootStack.Screen name="AccountForm" component={AccountFormScreen} options={modal} />
+      <RootStack.Screen name="Categories" component={CategoriesScreen} />
+      <RootStack.Screen name="CategoryForm" component={CategoryFormScreen} options={modal} />
+      <RootStack.Screen name="Workspaces" component={WorkspacesScreen} />
+      <RootStack.Screen name="WorkspaceDetail" component={WorkspaceDetailScreen} />
     </RootStack.Navigator>
   );
 }
