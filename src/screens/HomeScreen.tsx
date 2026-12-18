@@ -22,6 +22,7 @@ import {
   type Transaction,
 } from '../api/finance';
 import { money, monthRange, shortDate } from '../utils/format';
+import { errorMessage } from '../api/client';
 import { colors, space, radius, hit } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -37,6 +38,7 @@ export function HomeScreen() {
   const [balance, setBalance] = useState('0');
   const [recent, setRecent] = useState<Transaction[]>([]);
   const [byCategory, setByCategory] = useState<CategorySpend[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -50,11 +52,20 @@ export function HomeScreen() {
       const s = sumRes.summary;
       setIncome(String(s.totalIncome ?? '0'));
       setExpense(String(s.totalExpense ?? '0'));
-      setByCategory(
-        [...(catRes.summary || [])]
-          .filter((c) => parseFloat(c.totalAmount) > 0)
-          .sort((a, b) => parseFloat(b.totalAmount) - parseFloat(a.totalAmount))
-      );
+      const rows = [...(catRes.summary || [])].filter((c) => parseFloat(c.totalAmount) > 0);
+      // The backend only groups transactions that have a category; show the rest too,
+      // so the bars add up to "Out".
+      const categorised = rows.reduce((sum, c) => sum + parseFloat(c.totalAmount), 0);
+      const uncategorised = parseFloat(String(s.totalExpense ?? '0')) - categorised;
+      if (uncategorised > 0.005) {
+        rows.push({
+          categoryId: null,
+          categoryName: 'Uncategorised',
+          totalAmount: uncategorised.toFixed(2),
+          transactionCount: 0,
+        });
+      }
+      setByCategory(rows.sort((a, b) => parseFloat(b.totalAmount) - parseFloat(a.totalAmount)));
       setNet(String(s.netAmount ?? '0'));
       const bal = (accRes.accounts || []).reduce(
         (acc, a) => acc + parseFloat(String(a.balance || '0')),
@@ -62,8 +73,10 @@ export function HomeScreen() {
       );
       setBalance(String(bal));
       setRecent(txRes.transactions || []);
-    } catch {
-      // soft fail — empty state
+      setLoadError(null);
+    } catch (e) {
+      // Don't let a failed load look like an empty account.
+      setLoadError(errorMessage(e, "Couldn't reach Finzera. Check your connection."));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -104,6 +117,12 @@ export function HomeScreen() {
       >
         <Caption style={styles.brand}>FINZERA</Caption>
         <Body style={styles.hello}>Hey {first}</Body>
+        {loadError ? (
+          <Card style={{ marginBottom: space.lg, borderColor: colors.amber }}>
+            <Body style={{ color: colors.amber }}>{loadError}</Body>
+            <Caption style={{ marginTop: space.xs }}>Pull down to try again.</Caption>
+          </Card>
+        ) : null}
         <Micro>This month</Micro>
         <Hero style={styles.net}>{money(net)}</Hero>
         <Body style={styles.netLabel}>net so far</Body>

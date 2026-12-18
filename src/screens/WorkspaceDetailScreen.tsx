@@ -80,7 +80,11 @@ export function WorkspaceDetailScreen({ navigation, route }: Props) {
       after?.();
       await load();
     } catch (e) {
-      Alert.alert(failTitle, errorMessage(e, 'Try again in a moment.'));
+      const message =
+        e instanceof ApiError && e.code === 'USER_NOT_FOUND'
+          ? 'No Finzera account uses that email. Ask them to sign up first, then invite them again.'
+          : errorMessage(e, 'Try again in a moment.');
+      Alert.alert(failTitle, message);
     } finally {
       setBusy(false);
     }

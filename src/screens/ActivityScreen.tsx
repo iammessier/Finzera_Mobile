@@ -14,6 +14,7 @@ import {
   type Category,
   type Transaction,
 } from '../api/finance';
+import { errorMessage } from '../api/client';
 import { money, shortDate, PERIOD_LABEL, periodRange, type Period } from '../utils/format';
 import { colors, space, hit } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
@@ -35,6 +36,7 @@ export function ActivityScreen() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   // Ignore responses from a filter set that is no longer current.
   const requestId = useRef(0);
 
@@ -55,10 +57,12 @@ export function ActivityScreen() {
       if (id !== requestId.current) return;
       setItems(res.transactions || []);
       setTotal(Number(res.total) || 0);
-    } catch {
+      setLoadError(null);
+    } catch (e) {
       if (id === requestId.current) {
         setItems([]);
         setTotal(0);
+        setLoadError(errorMessage(e, "Couldn't load transactions. Check your connection."));
       }
     } finally {
       if (id === requestId.current) {
@@ -87,15 +91,21 @@ export function ActivityScreen() {
     }
   };
 
+  // Filter options: once per visit, not on every filter change (the API is rate limited).
   useFocusEffect(
     useCallback(() => {
-      loadFirst();
       Promise.all([listCategories(), listAccounts()])
         .then(([c, a]) => {
           setCategories(c.categories || []);
           setAccounts(a.accounts || []);
         })
         .catch(() => undefined);
+    }, [])
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      loadFirst();
     }, [loadFirst])
   );
 
@@ -187,7 +197,11 @@ export function ActivityScreen() {
             />
           }
           ListEmptyComponent={
-            <EmptyState title="Nothing here" subtitle="No transactions match these filters." />
+            loadError ? (
+              <EmptyState title="Couldn't load" subtitle={`${loadError} Pull down to try again.`} />
+            ) : (
+              <EmptyState title="Nothing here" subtitle="No transactions match these filters." />
+            )
           }
           ListFooterComponent={
             loadingMore ? <ActivityIndicator color={colors.mint} style={{ marginTop: space.lg }} /> : undefined

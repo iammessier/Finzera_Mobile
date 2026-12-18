@@ -34,6 +34,8 @@ export function AccountFormScreen({ navigation, route }: Props) {
   const [type, setType] = useState<AccountType>('checking');
   const [currency, setCurrency] = useState(defaultCurrency);
   const [balance, setBalance] = useState('');
+  // Balance as loaded, so an untouched (possibly negative) balance isn't re-sent.
+  const [loadedBalance, setLoadedBalance] = useState<string | null>(null);
   const [institution, setInstitution] = useState('');
   const [lastFour, setLastFour] = useState('');
   const [loading, setLoading] = useState(Boolean(accountId));
@@ -47,6 +49,7 @@ export function AccountFormScreen({ navigation, route }: Props) {
         setType((a.type as AccountType) || 'other');
         setCurrency(a.currency);
         setBalance(String(a.balance ?? ''));
+        setLoadedBalance(String(a.balance ?? ''));
         setInstitution(a.institution || '');
         setLastFour(a.lastFourDigits || '');
       })
@@ -63,7 +66,8 @@ export function AccountFormScreen({ navigation, route }: Props) {
       Alert.alert('Name', 'Give the account a name.');
       return;
     }
-    const bal = normalizeBalance(balance);
+    const balanceChanged = loadedBalance === null || balance.trim() !== loadedBalance;
+    const bal = balanceChanged ? normalizeBalance(balance) : loadedBalance;
     if (bal === null) {
       Alert.alert('Balance', "Enter a number like 2500. Negative balances aren't supported yet.");
       return;
@@ -79,7 +83,9 @@ export function AccountFormScreen({ navigation, route }: Props) {
           name: name.trim(),
           type,
           currency,
-          balance: bal,
+          // The backend rejects negative balances, and spending from an account
+          // with no opening balance makes it negative: only send it when edited.
+          ...(balanceChanged ? { balance: bal } : {}),
           institution: institution.trim() || null,
           lastFourDigits: lastFour || null,
         });

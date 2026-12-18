@@ -46,7 +46,7 @@ export function DataTable({ rows }: { rows: Record<string, unknown>[] }) {
       <View>
         <View style={[styles.row, styles.headRow]}>
           {columns.map((c) => (
-            <Text key={c} style={[styles.cell, styles.head]} numberOfLines={1}>
+            <Text key={c} style={[styles.cell, styles.head]} numberOfLines={2}>
               {header(c)}
             </Text>
           ))}

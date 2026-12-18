@@ -13,6 +13,10 @@ import { API_BASE_URL } from '../config';
 import { colors, space, hit } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
+function capitalize(s: string) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 function LinkRow({ label, detail, onPress }: { label: string; detail?: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}>
@@ -25,7 +29,7 @@ function LinkRow({ label, detail, onPress }: { label: string; detail?: string; o
 
 export function ProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { user, activeWorkspaceId, signOut, refreshUser } = useAuth();
+  const { user, activeWorkspaceId, signOut } = useAuth();
   const { currency, setCurrency } = useSettings();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -40,7 +44,6 @@ export function ProfileScreen() {
             listWorkspaces(),
             listAccounts(),
             getPlan().catch(() => null),
-            refreshUser().catch(() => undefined),
           ]);
           setWorkspaces(w.workspaces || []);
           setAccounts(a.accounts || []);
@@ -51,7 +54,7 @@ export function ProfileScreen() {
           setLoading(false);
         }
       })();
-    }, [refreshUser])
+    }, [])
   );
 
   // The workspace in the session token, not just the first in the list.
@@ -99,8 +102,8 @@ export function ProfileScreen() {
         <Card style={{ marginTop: space.xl }}>
           <Micro>Workspace</Micro>
           <Body style={{ marginTop: space.sm, fontWeight: '600' }}>{active?.name || 'Personal'}</Body>
-          <Caption style={{ marginTop: space.xs, textTransform: 'capitalize' }}>
-            {plan ? `${plan.plan} plan` : active?.plan ? `${active.plan} plan` : 'Free plan'}
+          <Caption style={{ marginTop: space.xs }}>
+            {capitalize(plan?.plan ?? active?.plan ?? 'free')} plan
             {quota !== undefined ? ` · ${quota == null ? 'unlimited' : quota} Ask questions a day` : ''}
           </Caption>
           <View style={{ height: space.sm }} />

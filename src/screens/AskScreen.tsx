@@ -34,8 +34,10 @@ export function AskScreen() {
   const [blocked, setBlocked] = useState<Blocked>(null);
 
   // Show the daily limit before the first question; "used" arrives with each answer.
+  const [planLoaded, setPlanLoaded] = useState(false);
   useFocusEffect(
     useCallback(() => {
+      if (planLoaded) return;
       getPlan()
         .then((p) =>
           setQuota((prev) =>
@@ -44,8 +46,9 @@ export function AskScreen() {
               : { plan: p.plan, used: prev?.used ?? 0, limit: p.limits.nl2sqlQueriesPerDay }
           )
         )
+        .then(() => setPlanLoaded(true))
         .catch(() => undefined);
-    }, [])
+    }, [planLoaded])
   );
 
   const run = async (q: string) => {
