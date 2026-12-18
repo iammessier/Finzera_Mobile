@@ -9,6 +9,60 @@ described in that repo's `docs/ARCHITECTURE-AND-API-FLOWS.md`.
 
 ---
 
+## 2026-12-19 — Bugs found by running the app against the backend
+
+I ran the app in a browser (Expo web, phone-sized window) against the local
+backend and went through register, sign-in, add/edit/delete, Activity filters,
+Ask, accounts, categories, workspaces, plan, CSV import with mapping, sign-out,
+forgot/reset password, and a broken access token.
+
+### 10. The app runs in a browser (`3698c2b`)
+
+| | |
+|---|---|
+| **Before** | `react-dom` and `react-native-web` weren't installed, so `expo start --web` couldn't run. Even with them, `expo-secure-store` has no web version (the login couldn't be saved), and react-native-web's `Alert.alert` does nothing, so every "Saved", error and "Delete?" confirmation silently vanished. |
+| **Change** | Added the Expo web dependencies. New `src/auth/tokenStorage.ts` keeps tokens in SecureStore on phones and AsyncStorage on web. New `src/utils/webAlert.ts` (installed from `index.ts`, web only) maps `Alert.alert` to the browser's alert, confirm and prompt. |
+| **Why** | The app can be tested in a browser in seconds, and it behaves the same there as on a phone. Phones are unchanged. |
+
+### 11. Typed text was nearly invisible in light mode (`fea0d74`)
+
+| | |
+|---|---|
+| **Before** | `Input` picked its text colour from the phone's light/dark setting. The app is always dark, so on a phone in light mode everything typed was dark navy on a dark field. |
+| **Change** | Inputs always use the app's light text and muted placeholder colours. |
+| **Why** | Users can read what they type, whatever their phone setting. |
+
+### 12. Editing a transaction with tags crashed; dates could shift a day (`90288dc`)
+
+| | |
+|---|---|
+| **Before** | The API returns `tags` as one string (`"test,qa"`), but Edit called `.join()` on it, so any transaction with tags failed to open ("Could not load transaction"). Dates arrive as midnight UTC (`2026-12-19T00:00:00.000Z`); parsing them as local time showed and saved the previous day for anyone west of UTC. |
+| **Change** | `tagsToText()` accepts a string or an array. `toYmd()` and `shortDate()` take the calendar day straight from midnight-UTC timestamps. |
+| **Why** | Tagged transactions can be edited, and the date shown is the date saved, in any time zone. |
+
+### 13. Smaller fixes (`07cd1ac`)
+
+| Before | Change | Why |
+|---|---|---|
+| Activity reloaded categories and accounts on every filter tap, and Profile and Ask refetched data they already had. Together with the backend's limit of 100 requests per 15 minutes, a few minutes of use got every request rejected with 429. | Activity loads filter options once per visit. Profile no longer reloads the user on every visit. Ask loads the plan once. | Fewer requests, so normal use stays under the limit. (The limit itself is a backend setting, see below.) |
+| When loading failed (offline, 429), Home showed ₹0.00 and "No moves yet", and Activity showed "Nothing here". | Both show what went wrong and "Pull down to try again". | A failed load no longer looks like an empty account. |
+| Spend by category only counted transactions with a category, so the bars didn't add up to "Out". | Adds an "Uncategorised" row for the difference. | The breakdown matches the total. |
+| Spending from the auto-created Cash account (opening balance 0) makes its balance negative. Editing that account then failed, because the form re-sent the negative balance and the backend only accepts zero or more. | The balance is only sent when the user changes it. | Accounts with a negative balance can be renamed or edited. |
+| Inviting an email with no Finzera account showed "User with this email not found". | Says to ask them to sign up first, then invite again. | Users know what to do next. |
+| Profile showed "Free Plan · 20 Ask Questions A Day" (every word capitalised). | Only the plan name is capitalised. | Reads normally. |
+| Ask table headers were cut off after one line ("TRANSACTION C…"). | Headers wrap to two lines. | Column names are readable. |
+
+### Backend issues found while testing (not changed here)
+
+| Issue | Effect |
+|---|---|
+| `RATE_LIMIT_MAX_REQUESTS=100` per 15 minutes, per IP, across the whole API. Each screen makes 2 to 4 requests. | Active users, or several people behind one Wi-Fi, get 429s quickly. Something like 1000 is more realistic for an app. |
+| `/auth/refresh` shares the auth limiter (10 per 15 minutes). | Sign-ins and token refreshes compete for the same 10 slots. |
+| `/transactions/summary/categories` uses an inner join on categories. | Uncategorised spend is missing (the app now fills it in). |
+| `tags` is accepted as an array but returned as a comma-separated string. | Clients have to handle both. |
+
+---
+
 ## 2026-12-19 — Catch the app up with the backend API
 
 ### 1. Expired logins are renewed while the app is open (`6a8c999`)
@@ -100,4 +154,4 @@ described in that repo's `docs/ARCHITECTURE-AND-API-FLOWS.md`.
 - `npx tsc --noEmit` passes.
 - `npx expo export --platform android` bundles without errors.
 - `npx expo lint` wasn't run: the project has no ESLint setup, and running it would add config files and dependencies.
-- Nothing was tested on a device or against a running backend.
+- At first nothing was tested on a device or against a running backend. The 2026-12-19 bug-fix section above records the browser run and what it found.
