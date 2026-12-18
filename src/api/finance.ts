@@ -2,7 +2,7 @@ import { api } from './client';
 
 export type Workspace = { id: string; name: string; plan?: string };
 export type Account = { id: string; name: string; type: string; balance: string; currency: string };
-export type Category = { id: string; name: string; color?: string };
+export type Category = { id: string; name: string; color?: string; parentId?: string | null };
 export type Transaction = {
   id: string;
   amount: string;
@@ -107,12 +107,26 @@ export async function getTransaction(id: string) {
   return api<{ transaction: Transaction }>(`/transactions/${id}`);
 }
 
+export type CsvUnmappedRow = {
+  row: number;
+  categoryName: string;
+  date: string;
+  amount: string;
+  type: 'income' | 'expense';
+  description: string;
+  merchant?: string;
+  currency?: string;
+  notes?: string;
+  accountId?: string;
+};
+
 export type CsvImportResult = {
   imported: number;
   failed: number;
   skipped: boolean;
   contentHash: string;
   errors: { row: number; message: string }[];
+  unmapped?: CsvUnmappedRow[];
   transactionIds: string[];
 };
 
@@ -121,10 +135,34 @@ export async function importCsv(input: {
   accountId?: string;
   currency?: string;
   skipIfUnchanged?: boolean;
+  categoryMappings?: Record<string, string>;
 }) {
   return api<CsvImportResult>('/transactions/import', {
     method: 'POST',
     body: JSON.stringify({ currency: 'USD', skipIfUnchanged: true, ...input }),
+  });
+}
+
+export async function bulkCreateTransactions(
+  transactions: Array<{
+    amount: string;
+    currency?: string;
+    type: 'income' | 'expense';
+    description: string;
+    date: string;
+    merchant?: string;
+    accountId?: string;
+    categoryId?: string;
+    notes?: string;
+  }>
+) {
+  return api<{
+    created?: unknown[];
+    imported?: number;
+    errors?: { index: number; message: string }[];
+  }>('/transactions/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ transactions }),
   });
 }
 

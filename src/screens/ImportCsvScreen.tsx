@@ -16,11 +16,15 @@ import {
   Chip,
 } from '../components/ui';
 import {
+  bulkCreateTransactions,
   ensureDefaultAccount,
   importCsv,
   listAccounts,
+  listCategories,
   type Account,
+  type Category,
   type CsvImportResult,
+  type CsvUnmappedRow,
 } from '../api/finance';
 import { ApiError } from '../api/client';
 import { colors, space } from '../theme';
@@ -29,25 +33,30 @@ import type { RootStackParamList } from '../navigation/types';
 type Props = NativeStackScreenProps<RootStackParamList, 'ImportCsv'>;
 
 const SAMPLE = `date,amount,type,description,merchant,category
-2026-12-01,12.50,expense,Coffee,Starbucks,Food & Dining
+2026-12-01,12.50,expense,Coffee,Starbucks,Tea & Snacks
 2026-12-02,2500.00,income,December salary,,Salary
-2026-12-03,45.00,expense,Uber to office,Uber,Transportation`;
+2026-12-03,45.00,expense,Uber to office,Uber,Unknown UPI Label`;
 
 export function ImportCsvScreen({ navigation }: Props) {
   const [csv, setCsv] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [accountId, setAccountId] = useState<string | undefined>();
   const [loading, setLoading] = useState(false);
+  const [mappingLoading, setMappingLoading] = useState(false);
   const [result, setResult] = useState<CsvImportResult | null>(null);
+  const [unmapped, setUnmapped] = useState<CsvUnmappedRow[]>([]);
+  const [categoryMap, setCategoryMap] = useState<Record<string, string>>({});
 
   useFocusEffect(
     useCallback(() => {
       (async () => {
         try {
-          const { accounts: list } = await listAccounts();
-          setAccounts(list || []);
-          if (list?.length) setAccountId((prev) => prev ?? list[0].id);
+          const [accRes, catRes] = await Promise.all([listAccounts(), listCategories()]);
+          setAccounts(accRes.accounts || []);
+          setCategories(catRes.categories || []);
+          if (accRes.accounts?.length) setAccountId((prev) => prev ?? accRes.accounts[0].id);
         } catch {
           // ignore
         }
@@ -57,16 +66,42 @@ export function ImportCsvScreen({ navigation }: Props) {
 
   const previewLines = useMemo(() => {
     const lines = csv.trim().split(/\r?\n/).filter(Boolean);
-    return {
-      rows: Math.max(0, lines.length - 1),
-      header: lines[0] || '',
-    };
+    return { rows: Math.max(0, lines.length - 1) };
   }, [csv]);
+
+  const categoryLabel = useCallback(
+    (c: Category) => {
+      if (!c.parentId) return c.name;
+      const parent = categories.find((p) => p.id === c.parentId);
+      return parent ? `${parent.name} › ${c.name}` : c.name;
+    },
+    [categories]
+  );
+
+  const unknownLabels = useMemo(() => {
+    const set = new Set(unmapped.map((u) => u.categoryName));
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [unmapped]);
+
+  const allMapped =
+    unknownLabels.length > 0 && unknownLabels.every((label) => Boolean(categoryMap[label]));
+
+  const resetImportState = () => {
+    setResult(null);
+    setUnmapped([]);
+    setCategoryMap({});
+  };
 
   const pickFile = async () => {
     try {
       const picked = await DocumentPicker.getDocumentAsync({
-        type: ['text/csv', 'text/comma-separated-values', 'text/plain', 'application/vnd.ms-excel', '*/*'],
+        type: [
+          'text/csv',
+          'text/comma-separated-values',
+          'text/plain',
+          'application/vnd.ms-excel',
+          '*/*',
+        ],
         copyToCacheDirectory: true,
         multiple: false,
       });
@@ -78,20 +113,18 @@ export function ImportCsvScreen({ navigation }: Props) {
         return;
       }
       const file = new File(asset.uri);
-      const text = await file.text();
-      setCsv(text);
+      setCsv(await file.text());
       setFileName(name);
-      setResult(null);
+      resetImportState();
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Could not open file';
-      Alert.alert('Pick failed', msg);
+      Alert.alert('Pick failed', e instanceof Error ? e.message : 'Could not open file');
     }
   };
 
   const loadSample = () => {
     setCsv(SAMPLE);
     setFileName('sample.csv');
-    setResult(null);
+    resetImportState();
   };
 
   const onImport = async () => {
@@ -100,7 +133,7 @@ export function ImportCsvScreen({ navigation }: Props) {
       return;
     }
     setLoading(true);
-    setResult(null);
+    resetImportState();
     try {
       let targetAccount = accountId;
       if (!targetAccount) {
@@ -116,26 +149,91 @@ export function ImportCsvScreen({ navigation }: Props) {
         skipIfUnchanged: true,
       });
       setResult(res);
+      const pending = res.unmapped || [];
+      setUnmapped(pending);
+
       if (res.skipped) {
         Alert.alert('Already imported', 'This exact CSV was imported before (idempotent skip).');
-      } else if (res.imported > 0) {
+      } else if (pending.length > 0) {
         Alert.alert(
-          'Import done',
-          `Imported ${res.imported} row(s)${res.failed ? `, ${res.failed} failed` : ''}.`
+          'Map categories',
+          `Imported ${res.imported}. ${pending.length} row(s) need a category — assign below, then import them.`
         );
+      } else if (res.imported > 0) {
+        Alert.alert('Import done', `Imported ${res.imported} row(s).`);
       } else {
         Alert.alert(
           'Nothing imported',
-          res.failed
-            ? `${res.failed} row error(s). Check details below.`
-            : 'No rows were imported.'
+          res.errors?.length ? `${res.errors.length} row error(s).` : 'No rows were imported.'
         );
       }
     } catch (e) {
-      const msg = e instanceof ApiError ? e.message : 'Import failed';
-      Alert.alert('Import failed', msg);
+      Alert.alert('Import failed', e instanceof ApiError ? e.message : 'Import failed');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const onImportMapped = async () => {
+    if (!allMapped) {
+      Alert.alert('Pick categories', 'Assign every unknown CSV label to a category first.');
+      return;
+    }
+    setMappingLoading(true);
+    try {
+      let targetAccount = accountId;
+      if (!targetAccount) {
+        const account = await ensureDefaultAccount();
+        targetAccount = account.id;
+      }
+
+      const transactions = unmapped.map((row) => ({
+        amount: row.amount,
+        currency: row.currency || 'USD',
+        type: row.type,
+        description: row.description,
+        date: row.date,
+        merchant: row.merchant,
+        notes: row.notes,
+        accountId: row.accountId || targetAccount,
+        categoryId: categoryMap[row.categoryName],
+      }));
+
+      const bulk = await bulkCreateTransactions(transactions);
+      const createdCount = bulk.created?.length ?? bulk.imported ?? 0;
+      const errCount = bulk.errors?.length ?? 0;
+
+      setUnmapped([]);
+      setCategoryMap({});
+      setResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              imported: prev.imported + createdCount,
+              failed: errCount,
+              unmapped: [],
+              errors: [
+                ...(prev.errors || []),
+                ...(bulk.errors || []).map((e) => ({
+                  row: e.index + 1,
+                  message: e.message,
+                })),
+              ],
+            }
+          : prev
+      );
+
+      Alert.alert(
+        'Mapped import done',
+        `Imported ${createdCount} mapped row(s)${errCount ? `, ${errCount} failed` : ''}.`
+      );
+    } catch (e) {
+      Alert.alert(
+        'Import failed',
+        e instanceof ApiError ? e.message : 'Could not import mapped rows'
+      );
+    } finally {
+      setMappingLoading(false);
     }
   };
 
@@ -145,18 +243,18 @@ export function ImportCsvScreen({ navigation }: Props) {
         <Button label="Back" variant="ghost" onPress={() => navigation.goBack()} />
         <Title style={{ marginTop: space.md }}>Import CSV</Title>
         <Body style={styles.sub}>
-          Required columns: date, amount, type, description. Optional: merchant, category, currency.
+          Required: date, amount, type, description. Optional: merchant, category. Unknown category
+          names can be mapped after upload.
         </Body>
 
         <Card style={{ marginBottom: space.lg }}>
           <Micro>Format</Micro>
           <Caption style={styles.mono}>
             date,amount,type,description,merchant,category{'\n'}
-            2026-12-01,12.50,expense,Coffee,Starbucks,Food & Dining
+            2026-12-01,12.50,expense,Coffee,Starbucks,Tea & Snacks
           </Caption>
           <Caption style={{ marginTop: space.sm, color: colors.textSecondary }}>
-            date = YYYY-MM-DD · type = income|expense · category must match seeded names (e.g. Food &
-            Dining, Transportation, Salary)
+            Prefer subcategory names. Unknown labels stay pending until you map them.
           </Caption>
         </Card>
 
@@ -202,7 +300,7 @@ export function ImportCsvScreen({ navigation }: Props) {
           value={csv}
           onChangeText={(t) => {
             setCsv(t);
-            setResult(null);
+            resetImportState();
             if (!fileName) setFileName('pasted.csv');
           }}
           multiline
@@ -214,13 +312,54 @@ export function ImportCsvScreen({ navigation }: Props) {
 
         <Button label="Upload & import" onPress={onImport} loading={loading} />
 
+        {unknownLabels.length > 0 ? (
+          <Card style={{ marginTop: space.xl }}>
+            <Micro>Map unknown categories</Micro>
+            <Body style={{ marginTop: space.sm, color: colors.textSecondary }}>
+              {unmapped.length} row(s) waiting. Pick a category or subcategory for each CSV label.
+            </Body>
+            {unknownLabels.map((label) => (
+              <View key={label} style={{ marginTop: space.lg }}>
+                <Caption style={{ color: colors.amber, marginBottom: space.sm }}>
+                  “{label}” → {categoryMap[label] ? 'mapped' : 'pick one'}
+                </Caption>
+                <View style={styles.chips}>
+                  {categories.map((c) => (
+                    <Chip
+                      key={`${label}-${c.id}`}
+                      label={categoryLabel(c)}
+                      active={categoryMap[label] === c.id}
+                      onPress={() =>
+                        setCategoryMap((prev) => ({
+                          ...prev,
+                          [label]: c.id,
+                        }))
+                      }
+                    />
+                  ))}
+                </View>
+              </View>
+            ))}
+            <View style={{ marginTop: space.xl }}>
+              <Button
+                label="Import mapped rows"
+                onPress={onImportMapped}
+                loading={mappingLoading}
+                disabled={!allMapped}
+              />
+            </View>
+          </Card>
+        ) : null}
+
         {result ? (
           <Card style={{ marginTop: space.xl }}>
             <Micro>Result</Micro>
             <Body style={{ marginTop: space.sm }}>
               {result.skipped
                 ? 'Skipped (duplicate file hash)'
-                : `Imported ${result.imported} · failed ${result.failed}`}
+                : `Imported ${result.imported}${
+                    unmapped.length ? ` · pending map ${unmapped.length}` : ''
+                  }${result.errors?.length ? ` · errors ${result.errors.length}` : ''}`}
             </Body>
             {result.errors?.length ? (
               <>
@@ -230,14 +369,9 @@ export function ImportCsvScreen({ navigation }: Props) {
                     Row {err.row}: {err.message}
                   </Caption>
                 ))}
-                {result.errors.length > 12 ? (
-                  <Caption style={{ marginTop: space.sm }}>
-                    +{result.errors.length - 12} more
-                  </Caption>
-                ) : null}
               </>
             ) : null}
-            {result.imported > 0 ? (
+            {result.imported > 0 && unmapped.length === 0 ? (
               <View style={{ marginTop: space.lg }}>
                 <Button
                   label="View activity"
