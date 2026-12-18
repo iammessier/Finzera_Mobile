@@ -4,6 +4,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Screen, Title, Body, Input, Button, Caption } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError } from '../api/client';
+import { passwordProblem } from '../api/auth';
 import { colors, space } from '../theme';
 import type { AuthStackParamList } from '../navigation/types';
 
@@ -20,6 +21,11 @@ export function RegisterScreen({ navigation }: Props) {
   const onSubmit = async () => {
     if (!firstName.trim() || !lastName.trim() || !email.trim() || !password) {
       Alert.alert('Missing info', 'All fields are required.');
+      return;
+    }
+    const problem = passwordProblem(password);
+    if (problem) {
+      Alert.alert('Password', problem);
       return;
     }
     setLoading(true);

@@ -55,7 +55,13 @@ export function LoginScreen({ navigation }: Props) {
         placeholder="••••••••"
       />
       <Button label="Sign in" onPress={onSubmit} loading={loading} />
-      <View style={{ height: space.lg }} />
+      <View style={{ height: space.md }} />
+      <Button
+        label="Forgot password?"
+        variant="ghost"
+        onPress={() => navigation.navigate('ForgotPassword')}
+      />
+      <View style={{ height: space.md }} />
       <Button
         label="Need an account? Register"
         variant="ghost"
