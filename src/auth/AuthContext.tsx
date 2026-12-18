@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import * as SecureStore from 'expo-secure-store';
+import * as SecureStore from './tokenStorage';
 import { setAccessToken, setRefreshHandler } from '../api/client';
 import * as authApi from '../api/auth';
 import type { User } from '../api/auth';
@@ -27,14 +27,14 @@ const AuthContext = createContext<AuthState | null>(null);
 
 async function persistTokens(access: string, refresh: string) {
   setAccessToken(access);
-  await SecureStore.setItemAsync(ACCESS_KEY, access);
-  await SecureStore.setItemAsync(REFRESH_KEY, refresh);
+  await SecureStore.setItem(ACCESS_KEY, access);
+  await SecureStore.setItem(REFRESH_KEY, refresh);
 }
 
 async function clearTokens() {
   setAccessToken(null);
-  await SecureStore.deleteItemAsync(ACCESS_KEY);
-  await SecureStore.deleteItemAsync(REFRESH_KEY);
+  await SecureStore.deleteItem(ACCESS_KEY);
+  await SecureStore.deleteItem(REFRESH_KEY);
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Let the API client renew an expired access token in the middle of a session.
   useEffect(() => {
     setRefreshHandler(async () => {
-      const refresh = await SecureStore.getItemAsync(REFRESH_KEY);
+      const refresh = await SecureStore.getItem(REFRESH_KEY);
       if (!refresh) return null;
       try {
         const tokens = await authApi.refresh(refresh);
@@ -73,7 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const access = await SecureStore.getItemAsync(ACCESS_KEY);
+        const access = await SecureStore.getItem(ACCESS_KEY);
         if (!access) return;
         setAccessToken(access);
         // An expired access token is renewed by the client's refresh handler.
