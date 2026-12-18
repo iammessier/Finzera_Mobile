@@ -13,7 +13,7 @@ import {
   type PickedFile,
   type StatementImport,
 } from '../api/statements';
-import { ApiError, errorMessage } from '../api/client';
+import { ApiError } from '../api/client';
 import { useSettings } from '../settings/SettingsContext';
 import { colors, space } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
@@ -110,7 +110,9 @@ export function ImportStatementScreen({ navigation }: Props) {
         setNeedsPassword(true);
         if (e.code === 'PASSWORD_INCORRECT') setPasswordError('That password did not open the file.');
       } else {
-        Alert.alert('Upload failed', errorMessage(e, 'Could not upload the statement.'));
+        // Show the real reason (e.g. "Network request failed"), not only a generic line.
+        const reason = e instanceof ApiError ? e.message : e instanceof Error && e.message ? e.message : 'Unknown error';
+        Alert.alert('Upload failed', `Could not upload the statement: ${reason}`);
       }
     } finally {
       setUploading(false);

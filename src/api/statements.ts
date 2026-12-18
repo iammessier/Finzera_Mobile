@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { File as FSFile } from 'expo-file-system';
 import { api } from './client';
 
 /** Bank statement import: upload any statement, review unsure rows, import. */
@@ -71,8 +72,12 @@ export async function uploadStatement(
   if (Platform.OS === 'web' && picked.file) {
     form.append('file', picked.file, picked.name);
   } else {
-    // React Native's FormData takes a { uri, name, type } descriptor for files.
-    form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType || 'application/octet-stream' } as unknown as Blob);
+    // Expo replaces the global fetch with expo/fetch, which cannot send React Native's
+    // { uri, name, type } file parts: it throws "Unsupported FormDataPart
+    // implementation" before any request is made. An expo-file-system File
+    // implements Blob's bytes(), which it can send; its name and type become
+    // the part's filename and content type.
+    form.append('file', new FSFile(picked.uri) as unknown as Blob);
   }
   if (options.password) form.append('password', options.password);
   if (options.accountId) form.append('accountId', options.accountId);

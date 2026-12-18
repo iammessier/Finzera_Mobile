@@ -13,6 +13,14 @@ described in that repo's `docs/ARCHITECTURE-AND-API-FLOWS.md`.
 
 Needs the backend's statement import (`finzera-backend`, branch `jay`, migration `0005`).
 
+### 16. Statement upload failed on phones ("Could not upload the statement")
+
+| | |
+|---|---|
+| **Before** | On iOS and Android the file was added to the upload as React Native's `{ uri, name, type }` object. This Expo version replaces the global `fetch` with `expo/fetch`, which cannot send that kind of part: it threw "Unsupported FormDataPart implementation" before any request left the phone, and the screen only said "Could not upload the statement." The web version uses the browser's own file object, so it worked there. |
+| **Change** | On phones the file is now added as an `expo-file-system` `File`, which `expo/fetch` can send (it reads the bytes and uses the file's name and type). The error alert now includes the actual reason, e.g. "Network request failed". |
+| **Why** | Uploading works from the phone app, and if something else goes wrong the message says what. |
+
 ### 14. Upload any bank statement
 
 | | |
