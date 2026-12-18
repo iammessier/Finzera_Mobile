@@ -16,6 +16,7 @@ import {
   listAccounts,
   listCategories,
   parseTags,
+  tagsToText,
   updateTransaction,
   type Account,
   type Category,
@@ -59,7 +60,7 @@ export function EditTransactionScreen({ navigation, route }: Props) {
             categoryId: t.categoryId || undefined,
             accountId: t.accountId || undefined,
             notes: t.notes || '',
-            tags: (t.tags || []).join(', '),
+            tags: tagsToText(t.tags),
             isPending: Boolean(t.isPending),
             isRecurring: Boolean(t.isRecurring),
           });

@@ -35,7 +35,10 @@ export function monthRange(): { start: string; end: string } {
 }
 
 export function shortDate(isoOrYmd: string): string {
-  const d = new Date(isoOrYmd.includes('T') ? isoOrYmd : `${isoOrYmd}T12:00:00`);
+  // Transaction dates arrive as "2026-12-19T00:00:00.000Z": the calendar day is the
+  // first 10 characters. Parsing the whole string shifted it a day back west of UTC.
+  const day = /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/.test(isoOrYmd) ? isoOrYmd.slice(0, 10) : null;
+  const d = new Date(day ? `${day}T12:00:00` : isoOrYmd.includes('T') ? isoOrYmd : `${isoOrYmd}T12:00:00`);
   if (Number.isNaN(d.getTime())) return isoOrYmd;
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
@@ -52,6 +55,8 @@ export function normalizeAmount(raw: string): string | null {
 /** Normalize ISO or YYYY-MM-DD to YYYY-MM-DD for API forms */
 export function toYmd(isoOrYmd: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrYmd)) return isoOrYmd;
+  // Midnight-UTC timestamps are date-only values from the API; keep their day.
+  if (/^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/.test(isoOrYmd)) return isoOrYmd.slice(0, 10);
   const d = new Date(isoOrYmd);
   if (Number.isNaN(d.getTime())) return isoOrYmd.slice(0, 10);
   const m = String(d.getMonth() + 1).padStart(2, '0');

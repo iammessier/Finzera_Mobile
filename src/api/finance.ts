@@ -46,7 +46,8 @@ export type Transaction = {
   categoryId?: string | null;
   accountId?: string | null;
   notes?: string | null;
-  tags?: string[] | null;
+  /** The backend stores tags as one comma-separated string. */
+  tags?: string[] | string | null;
   isPending?: boolean;
   isRecurring?: boolean;
 };
@@ -247,6 +248,15 @@ export async function deleteTransaction(id: string) {
   return api<{ message?: string }>(`/transactions/${id}`, {
     method: 'DELETE',
   });
+}
+
+/** Tags from the API come back as "a,b"; older or other clients may send an array. */
+export function tagsToText(tags: Transaction['tags']): string {
+  if (!tags) return '';
+  return (Array.isArray(tags) ? tags : tags.split(','))
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .join(', ');
 }
 
 /** "food, rent , ,trip" → ["food", "rent", "trip"] */
