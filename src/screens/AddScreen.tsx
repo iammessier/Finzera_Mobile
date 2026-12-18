@@ -1,6 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { StyleSheet, Alert, ScrollView } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Title, Body, Button } from '../components/ui';
 import {
@@ -24,6 +26,7 @@ import { normalizeAmount, todayYmd } from '../utils/format';
 import { colors, space } from '../theme';
 
 export function AddScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { currency } = useSettings();
   const [form, setForm] = useState<TransactionFormValue>(() => emptyTransactionForm(todayYmd()));
   const [categories, setCategories] = useState<Category[]>([]);
@@ -101,6 +104,11 @@ export function AddScreen() {
           accounts={accounts}
         />
         <Button label="Save" onPress={onSave} loading={loading} />
+        <Button
+          label="Have a bank statement? Import it"
+          variant="ghost"
+          onPress={() => navigation.navigate('ImportStatement')}
+        />
       </ScrollView>
     </SafeAreaView>
   );

@@ -48,10 +48,12 @@ function renewAccessToken(): Promise<string | null> {
 }
 
 async function send(path: string, rest: RequestInit, headers: HeadersInit | undefined, auth: boolean) {
+  // File uploads: let fetch set the multipart Content-Type with its boundary.
+  const isForm = typeof FormData !== 'undefined' && rest.body instanceof FormData;
   return fetch(`${API_BASE_URL}${path}`, {
     ...rest,
     headers: {
-      'Content-Type': 'application/json',
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
       ...(auth && accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...(headers as Record<string, string> | undefined),
     },

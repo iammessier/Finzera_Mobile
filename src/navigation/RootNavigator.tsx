@@ -15,6 +15,8 @@ import { AddScreen } from '../screens/AddScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { EditTransactionScreen } from '../screens/EditTransactionScreen';
 import { ImportCsvScreen } from '../screens/ImportCsvScreen';
+import { ImportStatementScreen } from '../screens/ImportStatementScreen';
+import { StatementReviewScreen } from '../screens/StatementReviewScreen';
 import { ForgotPasswordScreen } from '../screens/ForgotPasswordScreen';
 import { ResetPasswordScreen } from '../screens/ResetPasswordScreen';
 import { VerifyEmailScreen } from '../screens/VerifyEmailScreen';
@@ -113,6 +115,12 @@ function AppStack() {
         component={ImportCsvScreen}
         options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
       />
+      <RootStack.Screen
+        name="ImportStatement"
+        component={ImportStatementScreen}
+        options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+      />
+      <RootStack.Screen name="StatementReview" component={StatementReviewScreen} />
       <RootStack.Screen name="AskHistory" component={AskHistoryScreen} />
       <RootStack.Screen name="Plan" component={PlanScreen} />
       <RootStack.Screen name="VerifyEmail" component={VerifyEmailScreen} options={modal} />

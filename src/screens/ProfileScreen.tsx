@@ -148,6 +148,12 @@ export function ProfileScreen() {
 
         <View style={{ height: space.xl }} />
         <Button
+          label="Import bank statement"
+          variant="secondary"
+          onPress={() => navigation.navigate('ImportStatement')}
+        />
+        <View style={{ height: space.md }} />
+        <Button
           label="Import CSV"
           variant="secondary"
           onPress={() => navigation.navigate('ImportCsv')}

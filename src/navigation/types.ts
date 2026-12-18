@@ -20,6 +20,8 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList> | undefined;
   EditTransaction: { transactionId: string };
   ImportCsv: undefined;
+  ImportStatement: undefined;
+  StatementReview: { importId: string };
   AskHistory: undefined;
   Plan: undefined;
   VerifyEmail: undefined;

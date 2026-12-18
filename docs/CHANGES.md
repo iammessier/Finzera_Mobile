@@ -9,6 +9,30 @@ described in that repo's `docs/ARCHITECTURE-AND-API-FLOWS.md`.
 
 ---
 
+## 2026-12-19 — Import a bank statement and review only the unsure rows
+
+Needs the backend's statement import (`finzera-backend`, branch `jay`, migration `0005`).
+
+### 14. Upload any bank statement
+
+| | |
+|---|---|
+| **Before** | The only import was "Import CSV" on the Profile tab, which needed a CSV in one strict format (`date, amount, type, description`). A statement from the bank had to be rebuilt by hand first. |
+| **Change** | New screen **Import bank statement** (`src/screens/ImportStatementScreen.tsx`), opened from Profile ("Import bank statement") and from the Add tab ("Have a bank statement? Import it"). Pick a PDF, Excel, CSV or photo of the statement, choose the account it belongs to, and choose when to be asked about categories (below 70%, 80% or 90% confidence; 80% by default, from the backend). A password-protected PDF shows a password field and tries again; a wrong password says so. The screen also lists recent statements, so one left in review can be reopened. Uploads go out as `multipart/form-data` (`src/api/statements.ts`); `api()` in `src/api/client.ts` now leaves the Content-Type to `fetch` when the body is a `FormData`, so the file boundary is set correctly. The strict CSV import is still there. |
+| **Why** | People can import the file their bank gives them, in the format it comes in. |
+
+### 15. Review screen
+
+| | |
+|---|---|
+| **Before** | — |
+| **Change** | New screen **Review statement** (`src/screens/StatementReviewScreen.tsx`). While the backend reads the file it shows what it is doing ("Reading your statement…", then "Sorting transactions into categories… 12 of 30 done") and polls every 1.5 s. Then it shows how many rows were found, how many were sorted automatically, how many need the user, how many look already imported, and any warnings (OCR, balances that did not add up). It opens on **Needs review**, with **All** and **Duplicates** one tap away. Each row shows date, amount (money in in mint), the merchant, the bank's narration, the suggested category and why ("Matched by name · 90%", "You filed this before · 94%", "AI guess · 62%", "No guess"). Tapping a row lets the user pick a category, switch money in/out, or skip it. Rows already imported start skipped and can be included. **Import N transactions** sends every decision; rows left without a category get a confirmation first. After import an alert says how many were imported, skipped, and how many merchants were remembered for next time, and the app goes to Activity. **Discard statement** throws the rows away. |
+| **Why** | The user only has to look at the handful of rows the system is unsure of, instead of every row, and their corrections are learned for the next statement. |
+
+**Checked:** typecheck and lint are clean for the new and changed files. I ran it in a browser (Expo web, phone-sized) against the local backend and Ollama: uploaded the password-protected sample PDF, got the password prompt, unlocked it, 29 of 30 rows were sorted automatically, picked a category for the one row in review, imported 30 transactions, and they showed in Activity with readable names ("Swiggy Instamart", "Rapido"). Uploading the same statement again as Excel showed all 12 rows as already imported and skipped.
+
+---
+
 ## 2026-12-19 — Bugs found by running the app against the backend
 
 I ran the app in a browser (Expo web, phone-sized window) against the local
