@@ -1,10 +1,23 @@
-export function money(value: string | number | null | undefined, currency = 'USD'): string {
-  const n = typeof value === 'number' ? value : parseFloat(String(value ?? '0'));
-  if (Number.isNaN(n)) return '$0.00';
+let defaultCurrency = 'INR';
+
+/** Called by SettingsProvider so money() without a currency uses the user's choice. */
+export function setDefaultCurrency(code: string) {
+  defaultCurrency = code;
+}
+
+export function getDefaultCurrency() {
+  return defaultCurrency;
+}
+
+export function money(value: string | number | null | undefined, currency?: string): string {
+  const code = currency || defaultCurrency;
+  const raw = typeof value === 'number' ? value : parseFloat(String(value ?? '0'));
+  const n = Number.isNaN(raw) ? 0 : raw;
+  const locale = code === 'INR' ? 'en-IN' : 'en-US';
   try {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(n);
+    return new Intl.NumberFormat(locale, { style: 'currency', currency: code }).format(n);
   } catch {
-    return `$${n.toFixed(2)}`;
+    return `${code} ${n.toFixed(2)}`;
   }
 }
 
@@ -44,4 +57,33 @@ export function toYmd(isoOrYmd: string): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${m}-${day}`;
+}
+
+export function ymd(d: Date): string {
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+export type Period = 'month' | '30d' | 'year' | 'all';
+
+export const PERIOD_LABEL: Record<Period, string> = {
+  month: 'This month',
+  '30d': 'Last 30 days',
+  year: 'This year',
+  all: 'All time',
+};
+
+/** Date range for a period, or an empty object for "all time". */
+export function periodRange(p: Period): { startDate?: string; endDate?: string } {
+  const now = new Date();
+  const end = ymd(now);
+  if (p === 'month') return { startDate: monthRange().start, endDate: end };
+  if (p === '30d') {
+    const s = new Date(now);
+    s.setDate(s.getDate() - 29);
+    return { startDate: ymd(s), endDate: end };
+  }
+  if (p === 'year') return { startDate: `${now.getFullYear()}-01-01`, endDate: end };
+  return {};
 }

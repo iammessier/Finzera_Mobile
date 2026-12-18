@@ -27,6 +27,7 @@ import {
   type CsvUnmappedRow,
 } from '../api/finance';
 import { ApiError } from '../api/client';
+import { useSettings } from '../settings/SettingsContext';
 import { colors, space } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -38,6 +39,7 @@ const SAMPLE = `date,amount,type,description,merchant,category
 2026-12-03,45.00,expense,Uber to office,Uber,Unknown UPI Label`;
 
 export function ImportCsvScreen({ navigation }: Props) {
+  const { currency: defaultCurrency } = useSettings();
   const [csv, setCsv] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -145,7 +147,7 @@ export function ImportCsvScreen({ navigation }: Props) {
       const res = await importCsv({
         csv,
         accountId: targetAccount,
-        currency: 'USD',
+        currency: accounts.find((a) => a.id === targetAccount)?.currency || defaultCurrency,
         skipIfUnchanged: true,
       });
       setResult(res);
@@ -189,7 +191,10 @@ export function ImportCsvScreen({ navigation }: Props) {
 
       const transactions = unmapped.map((row) => ({
         amount: row.amount,
-        currency: row.currency || 'USD',
+        currency:
+          row.currency ||
+          accounts.find((a) => a.id === (row.accountId || targetAccount))?.currency ||
+          defaultCurrency,
         type: row.type,
         description: row.description,
         date: row.date,
@@ -200,8 +205,8 @@ export function ImportCsvScreen({ navigation }: Props) {
       }));
 
       const bulk = await bulkCreateTransactions(transactions);
-      const createdCount = bulk.created?.length ?? bulk.imported ?? 0;
-      const errCount = bulk.errors?.length ?? 0;
+      const createdCount = bulk.imported;
+      const errCount = bulk.failed;
 
       setUnmapped([]);
       setCategoryMap({});
@@ -214,8 +219,9 @@ export function ImportCsvScreen({ navigation }: Props) {
               unmapped: [],
               errors: [
                 ...(prev.errors || []),
-                ...(bulk.errors || []).map((e) => ({
-                  row: e.index + 1,
+                ...bulk.errors.map((e) => ({
+                  // index points into the rows we sent; report the CSV row number.
+                  row: unmapped[e.index]?.row ?? e.index + 1,
                   message: e.message,
                 })),
               ],
