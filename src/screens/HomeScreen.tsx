@@ -13,7 +13,14 @@ import {
   LoadingBlock,
 } from '../components/ui';
 import { useAuth } from '../auth/AuthContext';
-import { getSummary, listAccounts, listTransactions, type Transaction } from '../api/finance';
+import {
+  getCategorySummary,
+  getSummary,
+  listAccounts,
+  listTransactions,
+  type CategorySpend,
+  type Transaction,
+} from '../api/finance';
 import { money, monthRange, shortDate } from '../utils/format';
 import { colors, space, radius, hit } from '../theme';
 import type { RootStackParamList } from '../navigation/types';
@@ -29,18 +36,25 @@ export function HomeScreen() {
   const [net, setNet] = useState('0');
   const [balance, setBalance] = useState('0');
   const [recent, setRecent] = useState<Transaction[]>([]);
+  const [byCategory, setByCategory] = useState<CategorySpend[]>([]);
 
   const load = useCallback(async () => {
     try {
       const { start, end } = monthRange();
-      const [sumRes, accRes, txRes] = await Promise.all([
+      const [sumRes, accRes, txRes, catRes] = await Promise.all([
         getSummary(start, end),
         listAccounts(),
         listTransactions({ limit: 5 }),
+        getCategorySummary(start, end).catch(() => ({ summary: [] as CategorySpend[] })),
       ]);
       const s = sumRes.summary;
       setIncome(String(s.totalIncome ?? '0'));
-      setExpense(String(s.totalExpense ?? s.totalExpenses ?? '0'));
+      setExpense(String(s.totalExpense ?? '0'));
+      setByCategory(
+        [...(catRes.summary || [])]
+          .filter((c) => parseFloat(c.totalAmount) > 0)
+          .sort((a, b) => parseFloat(b.totalAmount) - parseFloat(a.totalAmount))
+      );
       setNet(String(s.netAmount ?? '0'));
       const bal = (accRes.accounts || []).reduce(
         (acc, a) => acc + parseFloat(String(a.balance || '0')),
@@ -111,6 +125,32 @@ export function HomeScreen() {
           <Caption style={{ marginTop: space.xs }}>Combined balance</Caption>
         </Card>
 
+        {byCategory.length > 0 ? (
+          <Card style={{ marginTop: space.lg }}>
+            <Micro>Spend by category</Micro>
+            {byCategory.slice(0, 6).map((c) => {
+              const max = parseFloat(byCategory[0].totalAmount) || 1;
+              const pct = Math.max(4, (parseFloat(c.totalAmount) / max) * 100);
+              return (
+                <View key={c.categoryId ?? c.categoryName} style={{ marginTop: space.md }}>
+                  <View style={styles.catRow}>
+                    <Body style={{ flex: 1 }} >{c.categoryName}</Body>
+                    <Body style={{ fontWeight: '600' }}>{money(c.totalAmount)}</Body>
+                  </View>
+                  <View style={styles.barTrack}>
+                    <View style={[styles.barFill, { width: `${pct}%` }]} />
+                  </View>
+                </View>
+              );
+            })}
+            {byCategory.length > 6 ? (
+              <Caption style={{ marginTop: space.md }}>
+                +{byCategory.length - 6} more categories
+              </Caption>
+            ) : null}
+          </Card>
+        ) : null}
+
         <View style={styles.sectionHead}>
           <Title2>Recent</Title2>
           <Pressable onPress={() => navigation.navigate('MainTabs', { screen: 'Activity' })} hitSlop={12} style={{ minHeight: hit / 2, justifyContent: 'center' }}>
@@ -164,6 +204,15 @@ const styles = StyleSheet.create({
     marginTop: space.xxl,
     marginBottom: space.md,
   },
+  catRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  barTrack: {
+    height: 6,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface2,
+    marginTop: space.xs,
+    overflow: 'hidden',
+  },
+  barFill: { height: 6, borderRadius: radius.full, backgroundColor: colors.coral },
   txRow: {
     flexDirection: 'row',
     alignItems: 'center',
